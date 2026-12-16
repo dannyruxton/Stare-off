@@ -11,6 +11,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+
+    env:
+      GRADLE_USER_HOME: /tmp/stareoff-gradle
+
     steps:
       - uses: actions/checkout@v4
 
@@ -25,7 +29,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-
+          cache-disabled: true
 
       - name: Install Android SDK 36
         run: |
@@ -33,7 +37,16 @@ jobs:
 
       - name: Build APK
         working-directory: stare-off-android
-        run: gradle --no-daemon :app:assembleDebug
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Build attempt $attempt"
+            if gradle --no-daemon --refresh-dependencies :app:assembleDebug; then
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:
